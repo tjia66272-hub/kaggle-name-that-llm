@@ -1,0 +1,9 @@
+name,balanced_accuracy,macro_f1,log_loss,family_balanced_accuracy,claude_mean_recall,gpt_mean_recall,gemini_mean_recall
+V2_Baseline_CompOnly_Ensemble,0.40933,0.39775,1.70192,0.62939,0.4616,0.3653,0.4833
+V3a_Comp+ExtAll18_r0.50_SGD,0.3034,0.3026,2.1412,0.52954,0.1803,0.3493,0.4617
+V3b_Comp+ExtBoth_r0.40_SGD,0.33789,0.32512,2.10332,0.49208,0.4991,0.2787,0.4217
+V3c_Comp+ExtBoth_r0.60_SGD,0.35085,0.33307,2.02727,0.47737,0.5417,0.2933,0.4333
+V3d_Comp+ExtBoth_r0.75_SGD,0.35827,0.3392,2.03129,0.46937,0.5591,0.316,0.425
+V3e_Style143+ExtBoth_LightGBM,0.29454,0.28877,2.04942,0.47678,0.411,0.2787,0.3283
+V3f_Sparse+Style143+ExtBoth_SGD,0.39457,0.37935,2.07831,0.52148,0.5831,0.3653,0.4467
+V3_Final_Comp+Ext_DomainEnsemble,0.42087,0.40569,1.68927,0.56815,0.5738,0.4107,0.485

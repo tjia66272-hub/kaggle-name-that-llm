@@ -1,0 +1,6 @@
+ref,fileName,date,description,status,publicScore,privateScore
+59521657,submission.parquet,2026-12-08 02:13:49.007000,V6 SOTA Dual-T4 seq-batch=4 + Ext22.7k Mass-Preserving Sibling Specialist,SubmissionStatus.COMPLETE,0.722,
+59521649,submission.parquet,2026-12-08 02:13:40.113000,V5 SOTA Dual-T4 seq-batch=4 Race-Fix + PB115 + Sibling Gating,SubmissionStatus.COMPLETE,0.723,
+59521641,submission.parquet,2026-12-08 02:13:31.223000,V3 Mass-Preserving External-22.7k Sibling Ensemble,SubmissionStatus.COMPLETE,0.361,
+59500153,submission.parquet,2026-12-07 15:55:00.080000,V2 143-Feature Forensic Stylometry + MultiGran Sparse + GBDT Stacking,SubmissionStatus.COMPLETE,0.396,
+59499056,submission.parquet,2026-12-07 15:22:52.667000,V0 Baseline Word TF-IDF + LogisticRegression,SubmissionStatus.COMPLETE,0.275,
