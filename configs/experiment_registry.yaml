@@ -1,0 +1,104 @@
+competition:
+  name: "Name That LLM"
+  slug: "name-that-llm"
+  platform: "Kaggle Featured (Code Competition, Internet Off, <=9h)"
+  metric: "Balanced Accuracy (18 classes)"
+  cv_strategy: "5-Fold StratifiedGroupKFold(groups=prompt_id)"
+  leaderboard_snapshot_2026_12_07:
+    total_teams: 8491
+    top_30_pct: 0.706
+    top_20_pct: 0.726
+    top_10_pct: 0.729
+    top_02_pct: 0.730
+    top_01_pct: 0.738
+
+experiments:
+  - id: "V0-leakage-audit"
+    stage: "validation_audit"
+    description: "Word TF-IDF(1-2) + LR under WRONG Random StratifiedKFold"
+    cv_bal_acc: 0.0789
+    cv_log_loss: 2.7664
+    public_lb: null
+    submission_id: null
+    finding: "Severe negative prompt-interference reversal (-0.1915 vs GroupKFold)"
+
+  - id: "V0"
+    stage: "baseline"
+    description: "Word TF-IDF(1-2, lowercase) + LogisticRegression (5-Fold GroupKFold)"
+    cv_bal_acc: 0.2704
+    cv_log_loss: 2.5096
+    public_lb: 0.275
+    submission_id: 59499056
+    finding: "Rock-solid CV-LB alignment (gap +0.0046)"
+
+  - id: "V1"
+    stage: "sparse_representation"
+    description: "Case/Punct-sensitive 330k Multi-Granularity TF-IDF (Word 1-3 + Char 2-6 + CharWB) + LR"
+    cv_bal_acc: 0.3356
+    cv_log_loss: 2.1625
+    public_lb: null
+    submission_id: null
+    finding: "+0.0652 over V0 by preserving Unicode punctuation & capitalization"
+
+  - id: "V2a-style-only"
+    stage: "feature_engineering"
+    description: "143 Forensic Stylometric Features ONLY + CatBoost (zero TF-IDF)"
+    cv_bal_acc: 0.3301
+    cv_log_loss: 1.9182
+    public_lb: null
+    submission_id: null
+    finding: "143 handcrafted features beat 40k-dim Word TF-IDF by +0.0597"
+
+  - id: "V2"
+    stage: "heterogeneous_stacking"
+    description: "MultiGran Sparse + 143 Forensic Stylometry + LGB/XGB/CatBoost Level-2 Stacking"
+    cv_bal_acc: 0.4093
+    cv_log_loss: 1.7019
+    public_lb: 0.396
+    submission_id: 59500153
+    finding: "+0.1389 CV and +0.121 real hidden LB gain on 2,699 rows alone"
+
+  - id: "V3"
+    stage: "external_data_cpu"
+    description: "V2 + 22,689 leakage-free external passages (24k CC0 Claude + 13k All-18) + Mass-Preserving Sibling Refinement"
+    cv_bal_acc: 0.4234
+    cv_log_loss: 1.6632
+    public_lb: 0.361
+    submission_id: 59521641
+    finding: "Intra-family Claude-5 +0.1243 CV, but sparse external features suffer CV-LB domain shift"
+
+  - id: "V5"
+    stage: "gpu_sota_stage123"
+    description: "Dual-T4 3-Stage Ensemble (L24 LoRA + GSQ-27B + Native Q8 + GLM PB-115 --seq-batch 4 + Sibling Gating)"
+    cv_bal_acc: null
+    public_lb: 0.723
+    submission_id: 59521649
+    finding: "+0.327 LB jump; seq-batch=4 eliminated corruption but lowered throughput, shrinking Stage-2 coverage"
+
+  - id: "V6"
+    stage: "gpu_sota_ablation"
+    description: "V5 + External-22.7k TF-IDF Sibling Residual in Stage 3"
+    cv_bal_acc: null
+    public_lb: 0.722
+    submission_id: 59521657
+    finding: "Controlled A/B confirmed sparse external TF-IDF in Stage 3 adds -0.001 noise vs V5"
+
+  - id: "V7"
+    stage: "gpu_sota_pack"
+    description: "#1-0.730 Base (54-Feature Conditional GLM Vote, Sinkhorn 0.30) + V1_PACK=True (0-corruption +42% speedup)"
+    kernel_slug: "jiat220/ntl-v7-pack-glmvote"
+    status: "pushed_queued_on_kaggle"
+    target_lb: ">= 0.731 (Top 1.6%)"
+
+  - id: "V8"
+    stage: "gpu_sota_pack_curlyfree"
+    description: "V7 + Forensic EDA Curly-Free GLM Queue (0% GLM curly-quote invariant)"
+    kernel_slug: "jiat220/ntl-v8-pack-curlyfree-glmvote"
+    status: "pushed_queued_on_kaggle"
+    target_lb: ">= 0.732 (Top 1.4%)"
+
+  - id: "V9-team"
+    stage: "team_original_backbones"
+    description: "V7/V8 + Teammate A (Qwen3-8B 2-Stage 5-Fold QLoRA on OpenPool v20) + Teammate B (Forensic-Token DeBERTa-v3-Large + RoBERTa-Large)"
+    status: "training_scripts_ready"
+    target_lb: ">= 0.740 (Top 1.0%)"

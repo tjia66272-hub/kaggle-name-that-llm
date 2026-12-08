@@ -1,0 +1,28 @@
+# Core Scientific & Tabular Stack
+numpy>=1.26.0
+pandas>=2.2.0
+scipy>=1.13.0
+scikit-learn>=1.5.0
+pyarrow>=16.0.0
+
+# Gradient Boosting Trio
+lightgbm>=4.3.0
+xgboost>=2.0.0
+catboost>=1.2.5
+optuna>=3.6.0
+
+# Visualization
+matplotlib>=3.9.0
+seaborn>=0.13.0
+
+# Deep Learning & LLM Fine-Tuning (for Kaggle Dual-T4 GPU Training)
+# torch>=2.3.0
+# transformers>=4.45.0
+# peft>=0.13.0
+# bitsandbytes>=0.43.0
+# accelerate>=0.34.0
+
+# Kaggle Automation & Document Deliverables
+kaggle>=2.0.0
+python-docx>=1.1.0
+python-pptx>=1.0.0

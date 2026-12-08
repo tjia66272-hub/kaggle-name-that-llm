@@ -1,0 +1,55 @@
+# Python & Bytecode
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Secrets & Credentials (NEVER commit!)
+.env
+*.pem
+*.key
+*token*
+*secret*
+kaggle.json
+credentials.json
+access_token
+
+# Raw Datasets, External Corpora & Pulled Reference Notebooks
+data/
+references/
+*.zip
+*.tar.gz
+*.7z
+
+# Large Model Weights, Checkpoints & Binary Arrays
+*.pt
+*.pth
+*.bin
+*.safetensors
+*.gguf
+*.ckpt
+*.onnx
+*.npy
+*.npz
+*.parquet
+outputs/oof/*.npy
+outputs/oof/*.parquet
+outputs/submissions/
+notebooks/v5_sota_seqbatch4/*.ipynb
+notebooks/v6_sota_seqbatch4_ext33k/*.ipynb
+notebooks/v7_pack_glmvote/*.ipynb
+notebooks/v8_pack_curlyfree_glmvote/*.ipynb
+team_training/**/*.ipynb
+
+# Course Personal Deliverables (contains personal student info / large office binaries)
+deliverables/*.docx
+deliverables/*.pptx
+meta/*.zip
+meta/public_leaderboard.csv
+
+# OS / IDE artifacts
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
