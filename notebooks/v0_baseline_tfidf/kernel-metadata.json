@@ -1,0 +1,15 @@
+{
+  "id": "jiat220/ntl-v0-baseline-tfidf",
+  "title": "NTL V0 Baseline Word TF-IDF + LogisticRegression",
+  "code_file": "v0_baseline_tfidf.py",
+  "language": "python",
+  "kernel_type": "script",
+  "is_private": "true",
+  "enable_gpu": "false",
+  "enable_tpu": "false",
+  "enable_internet": "false",
+  "dataset_sources": [],
+  "competition_sources": ["name-that-llm"],
+  "kernel_sources": [],
+  "model_sources": []
+}

@@ -1,0 +1,18 @@
+{
+  "id": "jiat220/ntl-v3-mass-preserving-ext",
+  "title": "NTL V3 Mass Preserving Ext",
+  "code_file": "v3_mass_preserving_ext.py",
+  "language": "python",
+  "kernel_type": "script",
+  "is_private": "true",
+  "enable_gpu": "false",
+  "enable_tpu": "false",
+  "enable_internet": "false",
+  "dataset_sources": [
+    "kaanefekeles/ntl-claude-api-generations",
+    "alisheryusufov/name-that-llm-13k-api-responses-with-provenance"
+  ],
+  "competition_sources": ["name-that-llm"],
+  "kernel_sources": [],
+  "model_sources": []
+}
