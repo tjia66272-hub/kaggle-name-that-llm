@@ -37,7 +37,7 @@ torchrun --nproc_per_node=2 --master_port=29501 \
   --use_instruction 1 \
   --max_len 512 \
   --lora_r 64 --lora_alpha 128 \
-  --stage1_epochs 1 --stage1_bs 16 --stage1_grad_accum 2 --stage1_lr 1.5e-4 \
+  --stage1_epochs 1 --stage1_bs 8 --stage1_grad_accum 4 --stage1_lr 1.5e-4 \
   --grad_ckpt 0 2>&1 | tee "${LOG_DIR}/01a_8b_stage1.log"
 
 echo "===== [STEP 1B] Qwen3-Embedding-8B Stage-2 (5 Folds Parallel on 2 GPUs) ====="
@@ -48,7 +48,7 @@ CUDA_VISIBLE_DEVICES=0 python "${CODE_DIR}/02_train_qwen3_emb_2x96g.py" \
   --out_dir "${OUT_8B}" \
   --use_instruction 1 --max_len 512 \
   --lora_r 64 --lora_alpha 128 \
-  --stage2_epochs 4 --stage2_bs 16 --stage2_grad_accum 1 --stage2_lr 6.0e-5 \
+  --stage2_epochs 4 --stage2_bs 8 --stage2_grad_accum 2 --stage2_lr 6.0e-5 \
   --infer_bs 32 --grad_ckpt 0 > "${LOG_DIR}/01b_8b_s2_gpu0.log" 2>&1 &
 PID0=$!
 
@@ -59,7 +59,7 @@ CUDA_VISIBLE_DEVICES=1 python "${CODE_DIR}/02_train_qwen3_emb_2x96g.py" \
   --out_dir "${OUT_8B}" \
   --use_instruction 1 --max_len 512 \
   --lora_r 64 --lora_alpha 128 \
-  --stage2_epochs 4 --stage2_bs 16 --stage2_grad_accum 1 --stage2_lr 6.0e-5 \
+  --stage2_epochs 4 --stage2_bs 8 --stage2_grad_accum 2 --stage2_lr 6.0e-5 \
   --infer_bs 32 --grad_ckpt 0 > "${LOG_DIR}/01b_8b_s2_gpu1.log" 2>&1 &
 PID1=$!
 
@@ -92,7 +92,7 @@ torchrun --nproc_per_node=2 --master_port=29503 \
   --out_dir "${OUT_4B}" \
   --use_instruction 1 --max_len 512 \
   --lora_r 64 --lora_alpha 128 \
-  --stage1_epochs 1 --stage1_bs 24 --stage1_grad_accum 1 --stage1_lr 2.0e-4 \
+  --stage1_epochs 1 --stage1_bs 12 --stage1_grad_accum 2 --stage1_lr 2.0e-4 \
   --teacher_logits "${DATA_NVME}/s1_teacher_8b.npy" --kd_alpha 0.45 --kd_temp 2.0 \
   --grad_ckpt 0 2>&1 | tee "${LOG_DIR}/03a_4b_stage1.log"
 
@@ -104,7 +104,7 @@ CUDA_VISIBLE_DEVICES=0 python "${CODE_DIR}/02_train_qwen3_emb_2x96g.py" \
   --out_dir "${OUT_4B}" \
   --use_instruction 1 --max_len 512 \
   --lora_r 64 --lora_alpha 128 \
-  --stage2_epochs 4 --stage2_bs 24 --stage2_grad_accum 1 --stage2_lr 8.0e-5 \
+  --stage2_epochs 4 --stage2_bs 12 --stage2_grad_accum 2 --stage2_lr 8.0e-5 \
   --teacher_oof "${OUT_8B}/oof_logits.npy" --kd_alpha 0.35 --kd_temp 2.0 \
   --infer_bs 48 --grad_ckpt 0 > "${LOG_DIR}/03b_4b_s2_gpu0.log" 2>&1 &
 PID2=$!
@@ -116,7 +116,7 @@ CUDA_VISIBLE_DEVICES=1 python "${CODE_DIR}/02_train_qwen3_emb_2x96g.py" \
   --out_dir "${OUT_4B}" \
   --use_instruction 1 --max_len 512 \
   --lora_r 64 --lora_alpha 128 \
-  --stage2_epochs 4 --stage2_bs 24 --stage2_grad_accum 1 --stage2_lr 8.0e-5 \
+  --stage2_epochs 4 --stage2_bs 12 --stage2_grad_accum 2 --stage2_lr 8.0e-5 \
   --teacher_oof "${OUT_8B}/oof_logits.npy" --kd_alpha 0.35 --kd_temp 2.0 \
   --infer_bs 48 --grad_ckpt 0 > "${LOG_DIR}/03b_4b_s2_gpu1.log" 2>&1 &
 PID3=$!
