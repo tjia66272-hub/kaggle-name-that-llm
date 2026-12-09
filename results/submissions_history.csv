@@ -1,4 +1,5 @@
 ref,fileName,date,description,status,publicScore,privateScore
+59610269,submission.parquet,2026-12-09 16:08:40.000000,"V9c-Team Fusion FullGLM: Lean 34 sources, GSQ-27B OFF (full 40% Stage-2 GLM budget) + 3-Model Team Ensemble (TeamA Qwen3-8B FP16 Dual-T4 + TeamB DeBERTa-v3-L + RoBERTa-L, OOF 0.58421, share=0.12) + Bagged PB-115 + Tanh/4 + 5-Ban Quote Masks",SubmissionStatus.PENDING,,
 59581395,submission.parquet,2026-12-09 04:00:53.640000,"V9b Upgraded 0.731+: Bagged PB-115 + Tanh/4 Ramp Damping + Residual 0.18 + 5-Ban Quote Masks (V1_PACK=False/seq8)",SubmissionStatus.COMPLETE,0.723,
 59581066,submission.parquet,2026-12-09 03:51:05.603000,"V9a Clean 0.731 Control: V1_PACK=False/seq8 + Zero family_update + Train-Audited Quote Masks",SubmissionStatus.COMPLETE,0.728,
 59553191,submission.parquet,2026-12-08 15:22:22.077000,"V7 SOTA #1-0.730 Base + --pack (0-Corruption +42% Speedup) + 54-Feat GLM Vote",SubmissionStatus.COMPLETE,0.723,

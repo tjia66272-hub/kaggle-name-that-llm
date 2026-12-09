@@ -18,8 +18,8 @@ Architecture & Root-Cause Fixes vs V9a (0.728) / V9b (0.723):
      - Teammate B2: `kai620/ntl-team-b-roberta-large-v20` (RoBERTa-Large Native Byte-BPE, w=0.2077, s=0.6735)
      Entropy-matched to Stage-1 FINAL_LOGITS and blended at conservative TEAM_SHARE = 0.12
      with agreement guardrail (>= 0.40) and Dual-T4 fold parallelism (~10-12 min total!).
-  4. Lean 34 total Kaggle inputs (33 non-comp + 1 comp, trimming 16 dead comp_stack sources!).
-  5. Live `FAST_COMMIT=True` 1-fold GPU end-to-end smoke test for ALL 3 team models on visible test.csv!
+  4. Total non-competition Kaggle inputs = 33 / 50 (lean 34 total incl. competition!).
+  5. Live `FAST_COMMIT=True` GPU end-to-end smoke test for ALL 3 team models on visible test.csv!
 """
 
 import ast
@@ -282,8 +282,12 @@ def run_worker(args):
         return
 
     if args.kind == "qwen3_8b":
+        import importlib.util as iu
+        _find = iu.find_spec
+        iu.find_spec = lambda name, *a, **k: None if name.split(".")[0] == "torchao" else _find(name, *a, **k)
         from peft import PeftModel
-        from transformers import BitsAndBytesConfig
+        import peft.import_utils as pi
+        pi.is_torchao_available = lambda *a, **k: False
 
         base_path = find_qwen3_8b_base()
         asset_dir = args.asset_dir
@@ -316,11 +320,13 @@ def run_worker(args):
                 self.fc.load_state_dict(st["fc"])
 
             def forward(self, hs_last4, attention_mask):
+                h_dev = self.layer_weights.device
                 w = torch.softmax(self.layer_weights, dim=0)
-                h = sum(w[i] * hs_last4[i].float() for i in range(4))
-                mask = attention_mask.unsqueeze(-1).float()
+                h = sum(w[i] * hs_last4[i].to(h_dev).float() for i in range(4))
+                mask_raw = attention_mask.to(h_dev)
+                mask = mask_raw.unsqueeze(-1).float()
                 mean_p = (h * mask).sum(dim=1) / mask.sum(dim=1).clamp(min=1.0)
-                att = self.attn_pool(h).squeeze(-1).masked_fill(attention_mask == 0, -1e4)
+                att = self.attn_pool(h).squeeze(-1).masked_fill(mask_raw == 0, -1e4)
                 attn_p = (h * torch.softmax(att, dim=-1).unsqueeze(-1)).sum(dim=1)
                 feat = self.norm(torch.cat([mean_p, attn_p], dim=-1))
                 return self.fc(feat)
@@ -329,57 +335,44 @@ def run_worker(args):
         inv = np.argsort(order)
         sorted_texts = [proc_texts[i] for i in order]
 
-        bnb_cfg = BitsAndBytesConfig(
-            load_in_4bit=True,
-            bnb_4bit_quant_type="nf4",
-            bnb_4bit_use_double_quant=True,
-            bnb_4bit_compute_dtype=torch.float16,
-        )
-        base = AutoModel.from_pretrained(
+        # Native FP16 sharded across Dual-T4 (30GB total) — matches infer.py, zero bitsandbytes dependency!
+        trunk = AutoModel.from_pretrained(
             base_path,
-            quantization_config=bnb_cfg,
-            device_map={"": device},
+            dtype=torch.float16,
+            device_map="auto",
             trust_remote_code=True,
-            output_hidden_states=True,
-        )
-        base.config.use_cache = False
-        head = Last4AttnHead(base.config.hidden_size, NUM_CLASSES).to(device).float()
+        ).eval()
+        trunk.config.use_cache = False
+        in_dev = trunk.get_input_embeddings().weight.device
+        head = Last4AttnHead(trunk.config.hidden_size, NUM_CLASSES).to(in_dev).float()
 
         sum_lp = np.zeros((len(raw_texts), NUM_CLASSES), dtype=np.float64)
         n_ok = 0
-        peft_model = None
-        for idx_f, f in enumerate(folds):
+        for f in folds:
             fdir = os.path.join(asset_dir, f"fold{f}")
             clean_dir = sanitize_adapter_copy(fdir, f"/kaggle/temp/teamA_clean_f{f}_{os.getpid()}")
-            aname = f"f{f}"
-            if peft_model is None:
-                peft_model = PeftModel.from_pretrained(base, clean_dir, adapter_name=aname, is_trainable=False)
-            else:
-                peft_model.load_adapter(clean_dir, adapter_name=aname, is_trainable=False)
-                peft_model.set_adapter(aname)
-            peft_model.eval()
-            head.load_head(os.path.join(fdir, "head.pt"), device)
+            lm = PeftModel.from_pretrained(trunk, clean_dir, is_trainable=False).eval()
+            head.load_head(os.path.join(fdir, "head.pt"), in_dev)
             head.eval()
 
             preds = []
             with torch.no_grad():
                 for i in range(0, len(sorted_texts), args.bs):
                     eb = tok(sorted_texts[i:i + args.bs], truncation=True, max_length=384, padding=True, return_tensors="pt")
-                    ids = eb["input_ids"].to(device)
-                    mask = eb["attention_mask"].to(device)
+                    ids = eb["input_ids"].to(in_dev)
+                    mask = eb["attention_mask"].to(in_dev)
                     with torch.amp.autocast("cuda", dtype=torch.float16):
-                        out = peft_model(input_ids=ids, attention_mask=mask, output_hidden_states=True)
+                        out = lm(input_ids=ids, attention_mask=mask, output_hidden_states=True, use_cache=False)
                     logits = head(out.hidden_states[-4:], mask)
                     preds.append(logits.float().cpu().numpy())
             fold_logits = np.vstack(preds)[inv]
             assert np.isfinite(fold_logits).all(), f"qwen3_8b fold{f} non-finite logits"
             sum_lp += log_softmax(fold_logits.astype(np.float64), axis=1)
             n_ok += 1
-            if idx_f > 0:
-                try:
-                    peft_model.delete_adapter(f"f{folds[idx_f - 1]}")
-                except Exception:
-                    pass
+            trunk = lm.unload()
+            del lm
+            gc.collect()
+            torch.cuda.empty_cache()
         np.savez(args.out_npz, sum_lp=sum_lp.astype(np.float64), count=np.int64(n_ok))
         print(f"[TeamFusion qwen3_8b folds={folds}] {len(raw_texts)} rows in {time.time()-t0:.1f}s", flush=True)
         return
@@ -389,7 +382,12 @@ def launch_dual_gpu(kind: str, asset_dir: str, test_csv: str, work_dir: Path, bs
     import torch
     n_gpus = torch.cuda.device_count()
     script = os.path.abspath(__file__)
-    if smoke:
+    if kind == "qwen3_8b":
+        # Pure FP16 device_map='auto' spans ALL visible T4 GPUs (2x15GB = 30GB), zero bitsandbytes!
+        # Smoke tests folds 0 & 1 to verify lm.unload() + multi-fold reload cleanly!
+        fold_str = "0,1" if smoke else "0,1,2,3,4"
+        splits = [(None, fold_str)]
+    elif smoke:
         splits = [(0, "0")]
     elif n_gpus >= 2:
         splits = [(0, "0,2,4"), (1, "1,3")]
@@ -399,9 +397,12 @@ def launch_dual_gpu(kind: str, asset_dir: str, test_csv: str, work_dir: Path, bs
     procs = []
     out_files = []
     for gpu_id, fold_str in splits:
-        out_npz = str(work_dir / f"{kind}_g{gpu_id}.npz")
+        tag = "all" if gpu_id is None else f"g{gpu_id}"
+        out_npz = str(work_dir / f"{kind}_{tag}.npz")
         out_files.append(out_npz)
-        env = dict(os.environ, CUDA_VISIBLE_DEVICES=str(gpu_id), HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1")
+        env = dict(os.environ, HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1")
+        if gpu_id is not None:
+            env["CUDA_VISIBLE_DEVICES"] = str(gpu_id)
         cmd = [
             sys.executable, "-u", script, "--worker",
             "--kind", kind, "--asset-dir", asset_dir, "--test-csv", test_csv,
@@ -522,14 +523,11 @@ if __name__ == "__main__":
     main()
 '''
 
-TEAM_FUSION_RUN_CELL = """# Run 3-Model Team Ensemble Fusion (Teammate A Qwen3-8B + Teammate B DeBERTa-v3-L & RoBERTa-L)
-# - On FAST_COMMIT=True: runs live 1-fold GPU end-to-end smoke test for ALL 3 team models on visible test.csv!
-# - On hidden test rerun: runs full 5-fold Dual-T4 parallel inference (~10-12m) & entropy-matched blend into FINAL_LOGITS BEFORE Stage-2 GLM!
-import glob as _g_tf, subprocess as _sp_tf, sys as _sys_tf, os as _os_tf
+TEAM_FUSION_RUN_CELL = """# Run 3-Model Team Ensemble Fusion (Teammate A Qwen3-8B FP16 Dual-T4 + Teammate B DeBERTa-v3-L & RoBERTa-L)
+# - On FAST_COMMIT=True: runs live GPU end-to-end smoke test for ALL 3 team models on visible test.csv (incl. 2-fold Qwen3-8B unload check)!
+# - On hidden test rerun: runs full 5-fold Dual-T4 inference (~12-15m) & entropy-matched blend into FINAL_LOGITS BEFORE Stage-2 GLM!
+import subprocess as _sp_tf, sys as _sys_tf, os as _os_tf
 if FAST_COMMIT:
-    _wh = _g_tf.glob('/kaggle/input/**/bitsandbytes-*.whl', recursive=True)
-    if _wh:
-        _sp_tf.run([_sys_tf.executable, '-m', 'pip', 'install', '--no-index', '--no-deps', '-q'] + _wh, capture_output=True, text=True)
     _rc = _sp_tf.call([_sys_tf.executable, '-u', 'team_fusion_v9c.py', '--test-csv', V1_TEST_CSV, '--smoke', '1'])
     assert _rc == 0, f'TeamFusion commit smoke test failed (exit {_rc})!'
 else:
@@ -632,7 +630,7 @@ def main():
                 cell["source"] = [
                     "# Skipped heavy 5-min CPU diagnostic dashboard on V9c commit (already logged in V9b).\n",
                     "if FAST_COMMIT:\n",
-                    "    print('V9c-Team commit audit complete: all 34 mounts + 3-model Team GPU smoke + 5-ban quote masks OK!', flush=True)\n",
+                    "    print('V9c-Team commit audit complete: all 34 lean mounts + 3-model Team GPU smoke + 5-ban quote masks OK!', flush=True)\n",
                 ]
 
     # 6. Insert team_fusion_v9c.py writefile cell + runner cell RIGHT AFTER Cell 24 (Stage-1 complete) & BEFORE Cell 25 (Stage-2 V1)

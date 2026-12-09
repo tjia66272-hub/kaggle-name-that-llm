@@ -153,9 +153,12 @@ experiments:
 
   - id: "V9c-team"
     stage: "gpu_sota_team_fusion_fullglm"
-    description: "Lean 34-source V9b (GSQ-27B disabled -> +60-90m for full 40% Stage-2 GLM) + Team A Qwen3-8B + Team B DeBERTa/RoBERTa (15 folds Dual-T4 parallel, entropy-matched, TEAM_SHARE=0.12)"
+    description: "Lean 34-source V9b (GSQ-27B disabled -> +60-90m for full 40% Stage-2 GLM) + Team A Qwen3-8B (native FP16 device_map='auto' Dual-T4, zero bitsandbytes) + Team B DeBERTa/RoBERTa (15 folds Dual-T4, entropy-matched, TEAM_SHARE=0.12)"
     kernel_slug: "jiat220/ntl-v9c-team-fusion-fullglm"
-    status: "pushed_queued_on_kaggle"
+    kaggle_submission_id: 59610269
+    commit_smoke_s: 164.9
+    status: "submitted_scoring_on_kaggle"
+    finding: "Live FAST_COMMIT GPU smoke test caught offline bitsandbytes ImportError in 132s; switched Qwen3-8B to native FP16 device_map='auto' + lm.unload() across Dual-T4 (matches infer.py; 2-fold smoke passed in 35.7s, full commit COMPLETE in 164.9s, all 3 team models + 34 mounts + 5-ban quote masks verified!)."
     target_lb: ">= 0.732-0.736 (Top 1.5%)"
 
   - id: "PPU-Qwen3-Emb-8B"
