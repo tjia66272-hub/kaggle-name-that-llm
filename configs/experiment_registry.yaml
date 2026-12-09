@@ -128,9 +128,10 @@ experiments:
   - id: "TeamA-Qwen3-8B"
     stage: "team_self_trained"
     description: "Teammate A 2-Stage 5-Fold Qwen3-8B-Base QLoRA on v20 corpora"
+    kaggle_dataset: "qin1yue/ntl-team-a-qwen3-8b-v20"
     cv_bal_acc: 0.56901
     cv_log_loss: 1.29192
-    status: "oof_verified_awaiting_dataset_slug"
+    status: "ready_and_accessible"
 
   - id: "TeamB-DeBERTa-v3-Large"
     stage: "team_self_trained"
@@ -150,14 +151,38 @@ experiments:
     status: "ready_and_accessible"
     finding: "Nested 5-fold CV proves strong orthogonality: A+B1+B2 reaches 0.58421 BA / 1.15000 LL (+0.00407 BA over A+B1, 20.7% optimal weight)"
 
-  - id: "PPU-Qwen3-Emb-8B-and-4B-KD"
-    stage: "team_self_trained_2x96g"
-    description: "2x96GB PPU-ZW810E Native BF16 r=64 Multi-Depth Qwen3-Embedding-8B + 8B->4B KD on 173k balanced leakage-free v20 corpora"
-    status: "training_in_progress_on_ppu"
-    target_cv: ">= 0.65-0.70+"
+  - id: "V9c-team"
+    stage: "gpu_sota_team_fusion_fullglm"
+    description: "Lean 34-source V9b (GSQ-27B disabled -> +60-90m for full 40% Stage-2 GLM) + Team A Qwen3-8B + Team B DeBERTa/RoBERTa (15 folds Dual-T4 parallel, entropy-matched, TEAM_SHARE=0.12)"
+    kernel_slug: "jiat220/ntl-v9c-team-fusion-fullglm"
+    status: "pushed_queued_on_kaggle"
+    target_lb: ">= 0.732-0.736 (Top 1.5%)"
 
-  - id: "V10-team"
+  - id: "PPU-Qwen3-Emb-8B"
+    stage: "team_self_trained_2x96g"
+    description: "2x96GB PPU-ZW810E Native BF16 r=64 8-Depth Qwen3-Embedding-8B on 173,341 leakage-free balanced v20 passages + 5-Fold Stage-2 + Prompt-Centered Head"
+    cv_plain_bal_acc: 0.63643
+    cv_plain_log_loss: 1.06667
+    cv_prompt_centered_only_ba: 0.65789
+    cv_nested_cal_blend_ba: 0.65420
+    cv_nested_cal_blend_ll: 0.99229
+    stage1_teacher_ba: 0.7591
+    status: "complete_saved_on_oss"
+    finding: "+0.06742 BA / -0.22525 LL over 36k 4-bit Qwen3-8B; single model beats entire 3-model T4 team ensemble (0.58421) by +0.05222! Can activate Prompt-Centered head (0.6542) on hidden test via infer.py Gte clusters."
+
+  - id: "PPU-Qwen3-Emb-4B-KD"
+    stage: "team_self_trained_2x96g"
+    description: "2x96GB PPU-ZW810E Qwen3-Embedding-4B dual-stage distilled from 8B (S1 KD alpha=0.45 + S2 OOF KD alpha=0.35)"
+    status: "training_in_progress_eta_0050"
+
+  - id: "PPU-173k-Encoders-KD"
+    stage: "team_self_trained_1x96g"
+    description: "1x96GB PPU-ZW810E 173k Native BF16 DeBERTa-v3-Large (9 Forensic Tokens) + RoBERTa-Large + 8B OOF Cross-Architecture KD (100% binary drop-in replacement for V9c encoders)"
+    status: "training_in_progress_eta_0015"
+    finding: "173k DeBERTa Stage-1 loss hit 1.1588 (even lower than 8B S1 1.1679); 0 extra Kaggle slots & 0 extra inference latency."
+
+  - id: "V10-team-ultimate"
     stage: "team_fusion_submission"
-    description: "V9a/V9b (GSQ-27B disabled to guarantee 100% 40% GLM Stage-2 cover!) + Self-Trained 5-Model Team Ensemble (PPU Qwen3-Emb-8B/4B-KD + TeamA Qwen3-8B + TeamB DeBERTa/RoBERTa)"
-    status: "planned_next"
-    target_lb: ">= 0.735-0.742 (Top 1%)"
+    description: "Lean 34-source Full-40%-GLM framework + 173k PPU Qwen3-Emb-8B (Plain+Gte Prompt-Centered 0.6542) + 4B-KD + 173k DeBERTa/RoBERTa-KD (+ TeamA Qwen3-8B)"
+    status: "ready_for_tomorrow_morning"
+    target_lb: ">= 0.740+ (Top 1.0%)"
