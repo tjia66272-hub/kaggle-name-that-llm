@@ -4,12 +4,13 @@ competition:
   platform: "Kaggle Featured (Code Competition, Internet Off, <=9h)"
   metric: "Balanced Accuracy (18 classes)"
   cv_strategy: "5-Fold StratifiedGroupKFold(groups=prompt_id)"
-  leaderboard_snapshot_2026_12_07:
-    total_teams: 8491
+  leaderboard_snapshot_2026_12_09:
+    total_teams: 8641
     top_30_pct: 0.706
     top_20_pct: 0.726
     top_10_pct: 0.729
     top_02_pct: 0.730
+    top_01_6_pct: 0.731
     top_01_pct: 0.738
 
 experiments:
@@ -73,7 +74,7 @@ experiments:
     cv_bal_acc: null
     public_lb: 0.723
     submission_id: 59521649
-    finding: "+0.327 LB jump; seq-batch=4 eliminated corruption but lowered throughput, shrinking Stage-2 coverage"
+    finding: "+0.327 LB jump; --seq-batch 4 slowed Stage-2 ~40% against V1_COST (calibrated for seq-batch=8), shrinking/dropping Stage-2"
 
   - id: "V6"
     stage: "gpu_sota_ablation"
@@ -84,21 +85,48 @@ experiments:
     finding: "Controlled A/B confirmed sparse external TF-IDF in Stage 3 adds -0.001 noise vs V5"
 
   - id: "V7"
-    stage: "gpu_sota_pack"
-    description: "#1-0.730 Base (54-Feature Conditional GLM Vote, Sinkhorn 0.30) + V1_PACK=True (0-corruption +42% speedup)"
+    stage: "gpu_sota_pack_regression"
+    description: "lightningv08 V34 (family_update.py) + V1_PACK=True"
     kernel_slug: "jiat220/ntl-v7-pack-glmvote"
-    status: "pushed_queued_on_kaggle"
-    target_lb: ">= 0.731 (Top 1.6%)"
+    public_lb: 0.723
+    submission_id: 59553136
+    duplicate_submission_id: 59553191
+    status: "complete_root_cause_diagnosed"
+    finding: "Forensic code audit proved two bugs: (1) V1_PACK=True disables can_shrink (run_pipeline.py:353), turning any budget overrun into exit code 3 -> silent fallback_s10 (Stage-1 only = 0.723); (2) lightningv08 V34 includes family_update.py blind mutual-neighbor collision (-0.005..-0.007 regression)."
 
   - id: "V8"
-    stage: "gpu_sota_pack_curlyfree"
-    description: "V7 + Forensic EDA Curly-Free GLM Queue (0% GLM curly-quote invariant)"
+    stage: "retired_before_submit"
+    description: "V7 + Curly-Free GLM Queue (retired due to inherited V1_PACK=True & family_update.py bugs)"
     kernel_slug: "jiat220/ntl-v8-pack-curlyfree-glmvote"
-    status: "pushed_queued_on_kaggle"
-    target_lb: ">= 0.732 (Top 1.4%)"
+    status: "deleted_on_kaggle_unsubmitted"
+    finding: "Deleted without spending submission quota after V7 root-cause audit"
 
-  - id: "V9-team"
+  - id: "V9a"
+    stage: "gpu_sota_clean_0731_control"
+    description: "Clean 0.731 control (k3rn3l / mathleteutd V8 + jinghengwu GLM 6+19 + V1_PACK=False, seq-batch=8, can_shrink=True + zero family_update.py + train-audited 3-ban quote_masks.py)"
+    kernel_slug: "jiat220/ntl-v9a-clean-0731-quotemask"
+    script_version_id: 380138302
+    submission_id: 59581066
+    status: "submitted_scoring_on_hidden_test"
+    commit_audit: "47/47 sources mounted, 6+19 GLM segs, quote masks 0/2699 train violations (35.5s)"
+    target_lb: ">= 0.731 (Top 1.6%)"
+
+  - id: "V9b"
+    stage: "gpu_sota_bagged_tanh4_qmask5"
+    description: "Controlled upgrade over V9a (Bagged PB-115 LR[0.015/0.025/0.050]+5xLGB + tanh(/4) tail-ramp disagreement damping + Residual strength=0.18 + train-audited 5-ban straight_dq quote_masks.py; V1_PACK=False, seq-batch=8)"
+    kernel_slug: "jiat220/ntl-v9b-bagged-tanh4-qmask5"
+    script_version_id: 380140859
+    submission_id: 59581395
+    status: "submitted_scoring_on_hidden_test"
+    pb115_groupkfold_cv:
+      pb54_lr: {glm_auc: 0.87895, logloss_3cls: 0.25324, logloss_18cls: 2.47742, glm_sibling_ba: 0.9300}
+      pb115_single_lr_3lgb: {glm_auc: 0.90849, logloss_3cls: 0.19927, logloss_18cls: 2.28944, glm_sibling_ba: 0.9533}
+      pb115_bagged_lrbag_5lgb: {glm_auc: 0.90845, logloss_3cls: 0.19914, logloss_18cls: 2.28821, glm_sibling_ba: 0.9533}
+    commit_audit: "47/47 sources mounted, 6+19 GLM segs, 5-ban quote masks 0/2699 train violations, live 5-fold PB-115 calibration verified"
+    target_lb: ">= 0.731-0.732 (Top 1.5%)"
+
+  - id: "V10-team"
     stage: "team_original_backbones"
-    description: "V7/V8 + Teammate A (Qwen3-8B 2-Stage 5-Fold QLoRA on OpenPool v20) + Teammate B (Forensic-Token DeBERTa-v3-Large + RoBERTa-Large)"
+    description: "V9a/V9b + Teammate A (Qwen3-8B 2-Stage 5-Fold QLoRA on OpenPool v20) + Teammate B (Forensic-Token DeBERTa-v3-Large + RoBERTa-Large)"
     status: "training_scripts_ready"
     target_lb: ">= 0.740 (Top 1.0%)"
