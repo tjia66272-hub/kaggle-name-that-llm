@@ -1,0 +1,9 @@
+combination,nested_5fold_ba,nested_5fold_ba_with_typo,nested_5fold_logloss,learned_weights,kaggle_dataset_ref
+TeamA_Qwen3_8B,0.56901,0.57087,1.29192,"[1.0]",pending_from_teammateA
+TeamB_DeBERTa_v3L,0.50277,0.50499,1.36353,"[1.0]",kai620/ntl-team-b-deberta-v3-large-v20
+TeamB_RoBERTa_L,0.43602,0.43713,1.52545,"[1.0]",kai620/ntl-team-b-roberta-large-v20
+TeamA_Qwen3_8B + TeamB_DeBERTa_v3L,0.58014,0.58051,1.15304,"[0.496, 0.504]",multi
+TeamA_Qwen3_8B + TeamB_RoBERTa_L,0.57716,0.57753,1.19036,"[0.542, 0.458]",multi
+TeamA_Qwen3_8B + TeamB_DeBERTa_v3L + TeamB_RoBERTa_L,0.58421,0.58458,1.15000,"[0.415, 0.378, 0.207]",multi
+TeamA_Qwen3_8B + TeamB_DeBERTa_v3L + Local_V2_Stack,0.58014,0.58051,1.15305,"[0.481, 0.515, 0.004]",multi
+TeamA_Qwen3_8B + TeamB_DeBERTa_v3L + TeamB_RoBERTa_L + Local_V2_Stack,0.58421,0.58458,1.15001,"[0.455, 0.367, 0.172, 0.006]",multi

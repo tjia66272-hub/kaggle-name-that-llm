@@ -74,7 +74,7 @@ experiments:
     cv_bal_acc: null
     public_lb: 0.723
     submission_id: 59521649
-    finding: "+0.327 LB jump; --seq-batch 4 slowed Stage-2 ~40% against V1_COST (calibrated for seq-batch=8), shrinking/dropping Stage-2"
+    finding: "+0.327 LB jump; --seq-batch 4 slowed Stage-2 ~40% against V1_COST (calibrated for seq-batch=8), dropping Stage-2"
 
   - id: "V6"
     stage: "gpu_sota_ablation"
@@ -92,7 +92,7 @@ experiments:
     submission_id: 59553136
     duplicate_submission_id: 59553191
     status: "complete_root_cause_diagnosed"
-    finding: "Forensic code audit proved two bugs: (1) V1_PACK=True disables can_shrink (run_pipeline.py:353), turning any budget overrun into exit code 3 -> silent fallback_s10 (Stage-1 only = 0.723); (2) lightningv08 V34 includes family_update.py blind mutual-neighbor collision (-0.005..-0.007 regression)."
+    finding: "V1_PACK=True disables can_shrink (run_pipeline.py:353) -> BudgetExceeded exit 3 -> silent fallback_s10 (0.723); V34 also has family_update.py regression."
 
   - id: "V8"
     stage: "retired_before_submit"
@@ -103,30 +103,61 @@ experiments:
 
   - id: "V9a"
     stage: "gpu_sota_clean_0731_control"
-    description: "Clean 0.731 control (k3rn3l / mathleteutd V8 + jinghengwu GLM 6+19 + V1_PACK=False, seq-batch=8, can_shrink=True + zero family_update.py + train-audited 3-ban quote_masks.py)"
+    description: "Clean control (k3rn3l / mathleteutd V8 + jinghengwu GLM 6+19 + V1_PACK=False, seq-batch=8, can_shrink=True + zero family_update.py + train-audited 3-ban quote_masks.py)"
     kernel_slug: "jiat220/ntl-v9a-clean-0731-quotemask"
     script_version_id: 380138302
     submission_id: 59581066
-    status: "submitted_scoring_on_hidden_test"
-    commit_audit: "47/47 sources mounted, 6+19 GLM segs, quote masks 0/2699 train violations (35.5s)"
-    target_lb: ">= 0.731 (Top 1.6%)"
+    public_lb: 0.728
+    status: "complete"
+    finding: "+0.005 jump over V5/V7 (0.723 -> 0.728)! Proved can_shrink=True recovered partial Stage-2 GLM coverage (~20-25%), while current Kaggle T4/Py3.13 Stage-1 duration (~7h incl. GSQ-27B) still pinches Stage-2 below full 40% cover."
 
   - id: "V9b"
     stage: "gpu_sota_bagged_tanh4_qmask5"
-    description: "Controlled upgrade over V9a (Bagged PB-115 LR[0.015/0.025/0.050]+5xLGB + tanh(/4) tail-ramp disagreement damping + Residual strength=0.18 + train-audited 5-ban straight_dq quote_masks.py; V1_PACK=False, seq-batch=8)"
+    description: "Controlled upgrade over V9a (Bagged PB-115 + tanh(/4) tail-ramp damping + Residual 0.18 + 5-ban quote_masks.py; V1_PACK=False, seq-batch=8)"
     kernel_slug: "jiat220/ntl-v9b-bagged-tanh4-qmask5"
     script_version_id: 380140859
     submission_id: 59581395
-    status: "submitted_scoring_on_hidden_test"
+    public_lb: 0.723
+    status: "complete"
     pb115_groupkfold_cv:
       pb54_lr: {glm_auc: 0.87895, logloss_3cls: 0.25324, logloss_18cls: 2.47742, glm_sibling_ba: 0.9300}
       pb115_single_lr_3lgb: {glm_auc: 0.90849, logloss_3cls: 0.19927, logloss_18cls: 2.28944, glm_sibling_ba: 0.9533}
       pb115_bagged_lrbag_5lgb: {glm_auc: 0.90845, logloss_3cls: 0.19914, logloss_18cls: 2.28821, glm_sibling_ba: 0.9533}
-    commit_audit: "47/47 sources mounted, 6+19 GLM segs, 5-ban quote masks 0/2699 train violations, live 5-fold PB-115 calibration verified"
-    target_lb: ">= 0.731-0.732 (Top 1.5%)"
+    finding: "Hit 0.723 (Stage-1 fallback_s10) under ~8h15m wall-clock jitter on current T4 image, confirming Stage-1 budget (especially GSQ-27B 5400s for 3.25% weight) must be trimmed by ~60-90m to guarantee full 40% Stage-2 GLM coverage."
+
+  - id: "TeamA-Qwen3-8B"
+    stage: "team_self_trained"
+    description: "Teammate A 2-Stage 5-Fold Qwen3-8B-Base QLoRA on v20 corpora"
+    cv_bal_acc: 0.56901
+    cv_log_loss: 1.29192
+    status: "oof_verified_awaiting_dataset_slug"
+
+  - id: "TeamB-DeBERTa-v3-Large"
+    stage: "team_self_trained"
+    description: "Teammate B 2-Stage 5-Fold DeBERTa-v3-Large + Forensic Typographic Special Tokens on v20"
+    kaggle_dataset: "kai620/ntl-team-b-deberta-v3-large-v20"
+    cv_bal_acc: 0.50277
+    cv_log_loss: 1.36353
+    status: "ready_and_accessible"
+    finding: "62.48% recall on Claude-5 family (nearly matching 8B LLM with 435M encoder via lossless typography tokens)"
+
+  - id: "TeamB-RoBERTa-Large"
+    stage: "team_self_trained"
+    description: "Teammate B 2-Stage 5-Fold RoBERTa-Large (Native Byte-BPE) on v20"
+    kaggle_dataset: "kai620/ntl-team-b-roberta-large-v20"
+    cv_bal_acc: 0.43602
+    cv_log_loss: 1.52545
+    status: "ready_and_accessible"
+    finding: "Nested 5-fold CV proves strong orthogonality: A+B1+B2 reaches 0.58421 BA / 1.15000 LL (+0.00407 BA over A+B1, 20.7% optimal weight)"
+
+  - id: "PPU-Qwen3-Emb-8B-and-4B-KD"
+    stage: "team_self_trained_2x96g"
+    description: "2x96GB PPU-ZW810E Native BF16 r=64 Multi-Depth Qwen3-Embedding-8B + 8B->4B KD on 173k balanced leakage-free v20 corpora"
+    status: "training_in_progress_on_ppu"
+    target_cv: ">= 0.65-0.70+"
 
   - id: "V10-team"
-    stage: "team_original_backbones"
-    description: "V9a/V9b + Teammate A (Qwen3-8B 2-Stage 5-Fold QLoRA on OpenPool v20) + Teammate B (Forensic-Token DeBERTa-v3-Large + RoBERTa-Large)"
-    status: "training_scripts_ready"
-    target_lb: ">= 0.740 (Top 1.0%)"
+    stage: "team_fusion_submission"
+    description: "V9a/V9b (GSQ-27B disabled to guarantee 100% 40% GLM Stage-2 cover!) + Self-Trained 5-Model Team Ensemble (PPU Qwen3-Emb-8B/4B-KD + TeamA Qwen3-8B + TeamB DeBERTa/RoBERTa)"
+    status: "planned_next"
+    target_lb: ">= 0.735-0.742 (Top 1%)"
