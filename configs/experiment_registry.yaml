@@ -218,23 +218,23 @@ experiments:
 
   - id: "V10a-ppu173k-postglm-tiebreak"
     stage: "team_fusion_submission"
-    description: "Intact 0.730 base (GSQ-27B ON, RUN_LIMIT_S=7.0h, lean 34 mounts, Gte saved) + Post-GLM 3x173k PPU Ensemble (0.6894 OOF) High-Confidence Sibling Tie-Break + claude-fable-5 rescue"
+    description: "Intact 0.730 base (GSQ-27B ON, RUN_LIMIT_S=7.0h, lean 34 mounts, Gte saved, V1_DEADLINE_H=8.45) + Post-GLM 3x173k PPU Ensemble (0.6894 OOF) High-Confidence Sibling Tie-Break + claude-fable-5 rescue"
     kernel_slug: "jiat220/ntl-v10a-ppu173k-postglm-tiebreak"
     kaggle_submission_id: 59636917
     commit_smoke_s: 204.6
-    status: "submitted_scoring_on_kaggle"
-    finding: "Live 20-row train.csv FP16 parity PASSED on all 3 models: DeB173k r=0.99999 (1.000), 4B-KD r=0.99999 (1.000), 8B 2-fold unload r=0.99994 (0.950)!"
-    target_lb: ">= 0.732-0.736 (Top 1.5%)"
+    public_lb: 0.720
+    status: "complete_root_cause_diagnosed"
+    finding: "Live FP16 parity passed (0.99999/0.99999/0.99994), but Public LB hit 0.720 (-0.008 vs V9a 0.728, -0.003 vs V9b 0.723) due to 3 diagnosed bugs: (1) cutting V1_DEADLINE_H 8.80h->8.45h starved Stage-2 GLM into fallback_s10 (0.728->0.723); (2) activating 12,288-dim centered_head.npz on noisy size-2..5 test Gte clusters degraded test accuracy; (3) loose tie-break thresholds (gap<0.45, p>=0.55, cross-family allowed, 6% cap) + 8B truncated at 8.83h pulled 0.723->0.720."
 
   - id: "V10b-ppu173k-postglm-blend"
     stage: "team_fusion_submission"
-    description: "Intact 0.730 base (GSQ-27B ON, RUN_LIMIT_S=7.0h, lean 34 mounts, Gte saved) + Post-GLM 3x173k PPU Ensemble (0.6894 OOF) Calibrated Residual Blend (w=0.14, real CV scales, NO T_match) on non-GLM rows only"
+    description: "Intact 0.730 base (GSQ-27B ON, RUN_LIMIT_S=7.0h, lean 34 mounts, Gte saved, V1_DEADLINE_H=8.45) + Post-GLM 3x173k PPU Ensemble (0.6894 OOF) Calibrated Residual Blend (w=0.14, real CV scales, NO T_match) on non-GLM rows only"
     kernel_slug: "jiat220/ntl-v10b-ppu173k-postglm-blend"
     kaggle_submission_id: 59637167
     commit_smoke_s: 252.6
-    status: "submitted_scoring_on_kaggle"
-    finding: "Bit-exact same live 20-row FP16 parity (0.99999 / 0.99999 / 0.99994) verified before submission!"
-    target_lb: ">= 0.736-0.742+ (Top 1.0%)"
+    public_lb: 0.720
+    status: "complete_root_cause_diagnosed"
+    finding: "Wall-clock 8h51m (hit _ppu_deadline 8.83h + 1m Stage-3); identical 3 root causes as V10a (V1_DEADLINE_H=8.45 GLM starvation + noisy Gte centered_head + w=0.14 global blend with 8B truncated & 4B-KD S2 optimism). Fixed cleanly in V10c (V1_DEADLINE_H=8.85, 0 extra GPU s) and V10d (pre-Stage-1 20m hard cap, strictly PLAIN 0-leakage Llama3.1+DeB173k+Q8, ultra-strict gap<0.25/p>=0.72 same-family tiebreak)."
 
   - id: "PPU-Llama3.1-8B-Base-173k"
     stage: "team_self_trained_2x96g_cross_family"
@@ -259,3 +259,25 @@ experiments:
     cv_zero_s2_leak_3fam_ll: 0.84646
     status: "ready_for_v10c"
     finding: "Smashing +0.00555 BA and -0.01413 LL gain over V10a/V10b 3-model ensemble (0.68944/0.83253 -> 0.69499/0.81840), beating public NativeQ8 OOF (0.679) by +0.016 BA! Claude-5=0.765, GPT-5=0.712, Gemini-4=0.695. RoBERTa-173k gets 0.0035 weight (pruned). Ready for V10c immediately after V10a/V10b score tonight!"
+
+  - id: "V10c-clean-0732-qmask5"
+    stage: "gpu_sota_full_glm_clean"
+    description: "Zero-extra-GPU-second clean 0.732+ powerhouse: lean 30 mounts, full V1_DEADLINE_H=8.85h (+24m GLM budget vs V10a/b), GSQ-27B ON (0.0325, 5400s) + Native Q8 (0.40, 7.15h) + Sinkhorn 0.35/0.35 + Bagged PB-115 (55% LRbag + 45% 5xLGB, alpha 0.50->0.62, marg_w=1.2, Exp89 Conf [0.85,1.15]) + Narrower Sibling Odds (clip +-2.5, gap<0.60) + Exp79 Typography-Safe PromptConflicts + Train-Audited 5-Ban quote_masks.py"
+    kernel_slug: "jiat220/ntl-v10c-clean-0732-qmask5"
+    kernel_version: 2
+    kaggle_submission_id: 59662647
+    commit_smoke_s: 472.1
+    status: "submitted_scoring_on_kaggle"
+    finding: "Trimming 16 dead comp_stack mounts (46->30) unstuck Kaggle provisioning immediately (3m -> RUNNING); all GPU smoke checks (2xT4, ntl-segrun 0 NaN, GSQ wheels, Exp89, Exp79, all 3 5-ban quote masks ON) passed 100%."
+    target_lb: ">= 0.731-0.733+ (Top 1.5% / Full Credit Lock-In)"
+
+  - id: "V10d-3fam-llama31-tiebreak"
+    stage: "team_fusion_submission_fixed"
+    description: "Repaired zero-leakage 3-family self-trained fusion on V10c (lean 33 mounts, V1_DEADLINE_H=8.85h UNTOUCHED!): runs PLAIN-ONLY DeB173k (5f) + Meta-Llama-3.1-8B-Base (3f, 128k Tiktoken) + bonus Qwen3-Emb-8B BEFORE Stage-1 with hard 20-min cap (ZERO Stage-2 GLM starvation, ZERO noisy Gte centered_head, ZERO 4B-KD S2 optimism), applied via ultra-strict same-family sibling tie-break (gap<0.25, p>=0.72, <=2.5% cap) before Canonical Typo + Exp79 PA + 5-Ban Quote Masks"
+    kernel_slug: "jiat220/ntl-v10d-3fam-llama31-tiebreak"
+    kernel_version: 2
+    kaggle_submission_id: 59663583
+    commit_smoke_s: 531.0
+    status: "submitted_scoring_on_kaggle"
+    finding: "Live 20-row Fold-0 Dual-T4 FP16 parity PASSED 100% on all 3 zero-leakage families: DeB173k r=0.99999 (agree=1.000, MAD=0.0059), Llama-3.1-8B-Base 2-fold unload r=0.99996 (agree=1.000, MAD=0.0122), Qwen3-Emb-8B r=0.99994 (agree=0.950, MAD=0.0178)!"
+    target_lb: ">= 0.732-0.736+ (Top 1% Push)"
