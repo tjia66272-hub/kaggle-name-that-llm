@@ -157,8 +157,9 @@ experiments:
     kernel_slug: "jiat220/ntl-v9c-team-fusion-fullglm"
     kaggle_submission_id: 59610269
     commit_smoke_s: 164.9
-    status: "submitted_scoring_on_kaggle"
-    finding: "Live FAST_COMMIT GPU smoke test caught offline bitsandbytes ImportError in 132s; switched Qwen3-8B to native FP16 device_map='auto' + lm.unload() across Dual-T4 (matches infer.py; 2-fold smoke passed in 35.7s, full commit COMPLETE in 164.9s, all 3 team models + 34 mounts + 5-ban quote masks verified!)."
+    public_lb: 0.707
+    status: "complete_root_cause_diagnosed"
+    finding: "Dropped to 0.707 (-0.021 vs V9a 0.728) due to 3 compounding factors confirmed by code audit + simulation + Kaggle Topic 766139: (1) direct pre-GLM blending of weaker 0.584 OOF Team A+B ensemble at w=0.12 with entropy-matching T_match~2.2 over-sharpened wrong votes and perturbed the Stage-2 GLM selection queue (-0.008 to -0.012); (2) disabling GSQ-27B (-0.003 to -0.005); (3) tightening RUN_LIMIT_S 7.0h->6.6h + 15-fold team runtime pinching NativeQ8/Stage-2 budget, plus unverified FP16 parity on TeamA 4-bit QLoRA. Key V10 rule: NEVER directly blend <0.65 OOF models pre-GLM with T_match; keep 0.730 base stack intact (GSQ ON, RUN_LIMIT_S=7.0h) and fuse our 173k BF16 PPU models (0.654-0.69+ OOF) post-GLM via calibrated residual / confidence-gated sibling tie-break!"
     target_lb: ">= 0.732-0.736 (Top 1.5%)"
 
   - id: "PPU-Qwen3-Emb-8B"
@@ -176,16 +177,61 @@ experiments:
   - id: "PPU-Qwen3-Emb-4B-KD"
     stage: "team_self_trained_2x96g"
     description: "2x96GB PPU-ZW810E Qwen3-Embedding-4B dual-stage distilled from 8B (S1 KD alpha=0.45 + S2 OOF KD alpha=0.35)"
-    status: "training_in_progress_eta_0050"
+    kaggle_dataset: "jiat220/ntl-ppu-qwen3-emb-8b-4b-173k"
+    cv_plain_bal_acc: 0.65754
+    cv_plain_log_loss: 0.94424
+    cv_prompt_centered_only_ba: 0.69497
+    cv_nested_cal_blend_ba: 0.66977
+    cv_nested_cal_blend_ll: 0.88241
+    status: "complete_uploaded_fp16"
+    finding: "Lossless F32->F16 LoRA (max_err<=2.9e-5) fits on a single T4 (~8GB); Kaggle Dual-T4 FP16 live parity r=0.99999, agree=1.000!"
 
-  - id: "PPU-173k-Encoders-KD"
+  - id: "PPU-173k-DeBERTa-KD"
     stage: "team_self_trained_1x96g"
-    description: "1x96GB PPU-ZW810E 173k Native BF16 DeBERTa-v3-Large (9 Forensic Tokens) + RoBERTa-Large + 8B OOF Cross-Architecture KD (100% binary drop-in replacement for V9c encoders)"
-    status: "training_in_progress_eta_0015"
-    finding: "173k DeBERTa Stage-1 loss hit 1.1588 (even lower than 8B S1 1.1679); 0 extra Kaggle slots & 0 extra inference latency."
+    description: "1x96GB PPU-ZW810E 173k Native BF16 DeBERTa-v3-Large (9 Forensic Typographic Tokens) + 8B OOF Cross-Architecture KD"
+    kaggle_dataset: "jiat220/ntl-ppu-deberta-v3-large-173k"
+    cv_bal_acc: 0.58393
+    cv_log_loss: 1.16244
+    fable5_recall: 0.6107
+    status: "complete_uploaded_fp16"
+    finding: "+0.08116 BA / -0.20109 LL over 36k DeBERTa; claude-fable-5 recall 0.6107 (+0.2617 higher than 8B!); Kaggle T4 FP16 live parity r=0.99999, agree=1.000!"
 
-  - id: "V10-team-ultimate"
+  - id: "PPU-173k-RoBERTa-KD"
+    stage: "team_self_trained_1x96g"
+    description: "1x96GB PPU-ZW810E 173k Native BF16 RoBERTa-Large (Native Byte-BPE) + 8B OOF Cross-Architecture KD"
+    cv_bal_acc: 0.55946
+    cv_log_loss: 1.26323
+    fable5_recall: 0.5436
+    status: "complete_pruned_by_nested_cv"
+    finding: "+0.12244 BA over 36k RoBERTa, but nested 5-fold CV assigns only 0.008 weight when combined with 8B+4B-KD+DeB173k (pruned to save 3.5GB & inference budget)."
+
+  - id: "PPU-3Model-Ensemble-173k"
+    stage: "nested_cv_ablation"
+    description: "Strict Zero-Leakage Nested 5-Fold GroupKFold Ensemble of Qwen3-Emb-8B + Qwen3-Emb-4B-KD + 173k DeBERTa-v3-Large-KD"
+    cv_plain_bal_acc: 0.66907
+    cv_plain_log_loss: 0.89490
+    cv_centered_bal_acc: 0.68944
+    cv_centered_log_loss: 0.83253
+    cv_centered_8b_floor35_ba: 0.68907
+    status: "verified_and_deployed_in_v10"
+    finding: "Beats V9c 36k team ensemble (0.58421) by +0.10523 BA / -0.3175 LL, and exceeds public NativeQ8 OOF (0.679)! Claude-5=0.757, GPT-5=0.707, Gemini-4=0.698."
+
+  - id: "V10a-ppu173k-postglm-tiebreak"
     stage: "team_fusion_submission"
-    description: "Lean 34-source Full-40%-GLM framework + 173k PPU Qwen3-Emb-8B (Plain+Gte Prompt-Centered 0.6542) + 4B-KD + 173k DeBERTa/RoBERTa-KD (+ TeamA Qwen3-8B)"
-    status: "ready_for_tomorrow_morning"
-    target_lb: ">= 0.740+ (Top 1.0%)"
+    description: "Intact 0.730 base (GSQ-27B ON, RUN_LIMIT_S=7.0h, lean 34 mounts, Gte saved) + Post-GLM 3x173k PPU Ensemble (0.6894 OOF) High-Confidence Sibling Tie-Break + claude-fable-5 rescue"
+    kernel_slug: "jiat220/ntl-v10a-ppu173k-postglm-tiebreak"
+    kaggle_submission_id: 59636917
+    commit_smoke_s: 204.6
+    status: "submitted_scoring_on_kaggle"
+    finding: "Live 20-row train.csv FP16 parity PASSED on all 3 models: DeB173k r=0.99999 (1.000), 4B-KD r=0.99999 (1.000), 8B 2-fold unload r=0.99994 (0.950)!"
+    target_lb: ">= 0.732-0.736 (Top 1.5%)"
+
+  - id: "V10b-ppu173k-postglm-blend"
+    stage: "team_fusion_submission"
+    description: "Intact 0.730 base (GSQ-27B ON, RUN_LIMIT_S=7.0h, lean 34 mounts, Gte saved) + Post-GLM 3x173k PPU Ensemble (0.6894 OOF) Calibrated Residual Blend (w=0.14, real CV scales, NO T_match) on non-GLM rows only"
+    kernel_slug: "jiat220/ntl-v10b-ppu173k-postglm-blend"
+    kaggle_submission_id: 59637167
+    commit_smoke_s: 252.6
+    status: "submitted_scoring_on_kaggle"
+    finding: "Bit-exact same live 20-row FP16 parity (0.99999 / 0.99999 / 0.99994) verified before submission!"
+    target_lb: ">= 0.736-0.742+ (Top 1.0%)"
