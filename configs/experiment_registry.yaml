@@ -235,3 +235,27 @@ experiments:
     status: "submitted_scoring_on_kaggle"
     finding: "Bit-exact same live 20-row FP16 parity (0.99999 / 0.99999 / 0.99994) verified before submission!"
     target_lb: ">= 0.736-0.742+ (Top 1.0%)"
+
+  - id: "PPU-Llama3.1-8B-Base-173k"
+    stage: "team_self_trained_2x96g_cross_family"
+    description: "2x96GB PPU-ZW810E Native BF16 r=64 8-Depth Meta-Llama-3.1-8B-Base (128k Tiktoken BPE, 0 Kaggle model slots added, bit-matched to alexchilton/llama-3-1-8b-base) with Stage-1 Cross-Family KD from Qwen3-Emb-8B (alpha=0.35) + STRICT ZERO 2nd-Order Leakage 5-Fold Stage-2"
+    kaggle_dataset: "jiat220/ntl-ppu-llama31-8b-173k"
+    cv_plain_bal_acc: 0.64532
+    cv_plain_log_loss: 1.07218
+    cv_prompt_centered_only_ba: 0.68977
+    cv_nested_cal_blend_ba: 0.67681
+    cv_nested_cal_blend_ll: 0.97753
+    status: "complete_uploaded_fp16"
+    finding: "New single-model champion with ZERO Stage-2 OOF leakage! Beats Qwen3-Emb-8B by +0.00889 Plain / +0.03188 Centered-Only (0.68977 single-model matches entire prior 3-model V10ab ensemble 0.68944!). Massive gains on claude-opus-5 (0.8867), claude-sonnet-5 (0.8067, +8.7%), claude-opus-4-8 (0.7800, +6.0%), glm-5.3 (0.5200). Pairwise argmax agreement with Qwen3-Emb-8B is only 0.738 (true cross-family orthogonality)."
+
+  - id: "PPU-3Family-4Model-Ensemble-173k"
+    stage: "nested_cv_ablation"
+    description: "Strict Zero-Leakage Nested 5-Fold StratifiedGroupKFold(prompt_id) Ensemble across 3 Orthogonal Families: Meta-Llama-3.1-8B-Base + Qwen3-Emb-8B + Qwen3-Emb-4B-KD + 173k DeBERTa-v3-Large-KD"
+    cv_plain_bal_acc: 0.67388
+    cv_plain_log_loss: 0.88895
+    cv_centered_bal_acc: 0.69499
+    cv_centered_log_loss: 0.81840
+    cv_zero_s2_leak_3fam_ba: 0.68796
+    cv_zero_s2_leak_3fam_ll: 0.84646
+    status: "ready_for_v10c"
+    finding: "Smashing +0.00555 BA and -0.01413 LL gain over V10a/V10b 3-model ensemble (0.68944/0.83253 -> 0.69499/0.81840), beating public NativeQ8 OOF (0.679) by +0.016 BA! Claude-5=0.765, GPT-5=0.712, Gemini-4=0.695. RoBERTa-173k gets 0.0035 weight (pruned). Ready for V10c immediately after V10a/V10b score tonight!"

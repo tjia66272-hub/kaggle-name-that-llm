@@ -72,6 +72,7 @@ def fit_blend_params(logits_list: list[np.ndarray], y: np.ndarray, min_weights=N
         res = minimize(obj1, [0.0], method="BFGS")
         return np.array([1.0]), np.array([float(np.exp(res.x[0]))])
 
+    # Parameterize: raw_w (m) -> softmax -> w; log_s (m) -> exp -> scale
     def unpack(x):
         rw = x[:m]
         rw = rw - rw.max()
@@ -120,6 +121,7 @@ def eval_nested(name: str, model_keys: list[str], models: dict, y: np.ndarray, g
     probs_typo = apply_typo_masks(probs, texts)
     ba_typo = float(balanced_accuracy_score(y, probs_typo.argmax(1)))
 
+    # Global params on full train for inference export
     gw, gs = fit_blend_params(arrs, y, min_weights=min_weights)
     w_mean = np.mean(w_folds, axis=0)
     s_mean = np.mean(s_folds, axis=0)
@@ -127,6 +129,7 @@ def eval_nested(name: str, model_keys: list[str], models: dict, y: np.ndarray, g
     fam_rec = {}
     preds = probs.argmax(1)
     for fn, idxs in FAMILIES.items():
+        m = np.isin(y, idxs)
         fam_rec[fn] = float(np.mean([(preds[y == c] == c).mean() for c in idxs]))
     fable5 = float((preds[y == L2I["claude-fable-5"]] == L2I["claude-fable-5"]).mean())
     gem3738 = float(np.mean([(preds[y == L2I[c]] == L2I[c]).mean() for c in ("gemini-3.7-flash", "gemini-3.8-flash")]))
@@ -157,52 +160,87 @@ def main():
     texts = tr["text"].fillna("").astype(str).tolist()
 
     models = {
-        "8B_Plain":   np.load(OOF_DIR / "qwen3_emb_8b_v20" / "oof_logits.npy").astype(np.float64),
-        "8B_Blend":   np.load(OOF_DIR / "qwen3_emb_8b_v20" / "oof_blended_logp.npy").astype(np.float64),
-        "4B_Plain":   np.load(OOF_DIR / "qwen3_emb_4b_v20_kd" / "oof_logits.npy").astype(np.float64),
-        "4B_Blend":   np.load(OOF_DIR / "qwen3_emb_4b_v20_kd" / "oof_blended_logp.npy").astype(np.float64),
-        "DeB173k":    np.load(OOF_DIR / "deberta_v3_large_173k_v20" / "oof_logits.npy").astype(np.float64),
-        "RoB173k":    np.load(OOF_DIR / "roberta_large_173k_v20" / "oof_logits.npy").astype(np.float64),
-        "TeamA_Q3_8B": np.load(ROOT / "team_training" / "teammate_A_qwen3_8b_2stage_lora" / "oof_logits.npy").astype(np.float64),
-        "TeamB_DeB36k": np.load(ROOT / "team_training" / "teammate_B_deberta_modernbert_2stage" / "oof_logits_1.npy").astype(np.float64),
-        "TeamB_RoB36k": np.load(ROOT / "team_training" / "teammate_B_deberta_modernbert_2stage" / "oof_logits_2.npy").astype(np.float64),
+        "Llama31_Plain": np.load(OOF_DIR / "llama31_8b_v20" / "oof_logits.npy").astype(np.float64),
+        "Llama31_Blend": np.load(OOF_DIR / "llama31_8b_v20" / "oof_blended_logp.npy").astype(np.float64),
+        "8B_Plain":      np.load(OOF_DIR / "qwen3_emb_8b_v20" / "oof_logits.npy").astype(np.float64),
+        "8B_Blend":      np.load(OOF_DIR / "qwen3_emb_8b_v20" / "oof_blended_logp.npy").astype(np.float64),
+        "4B_Plain":      np.load(OOF_DIR / "qwen3_emb_4b_v20_kd" / "oof_logits.npy").astype(np.float64),
+        "4B_Blend":      np.load(OOF_DIR / "qwen3_emb_4b_v20_kd" / "oof_blended_logp.npy").astype(np.float64),
+        "DeB173k":       np.load(OOF_DIR / "deberta_v3_large_173k_v20" / "oof_logits.npy").astype(np.float64),
+        "RoB173k":       np.load(OOF_DIR / "roberta_large_173k_v20" / "oof_logits.npy").astype(np.float64),
+        "TeamA_Q3_8B":   np.load(ROOT / "team_training" / "teammate_A_qwen3_8b_2stage_lora" / "oof_logits.npy").astype(np.float64),
+        "TeamB_DeB36k":  np.load(ROOT / "team_training" / "teammate_B_deberta_modernbert_2stage" / "oof_logits_1.npy").astype(np.float64),
+        "TeamB_RoB36k":  np.load(ROOT / "team_training" / "teammate_B_deberta_modernbert_2stage" / "oof_logits_2.npy").astype(np.float64),
     }
 
     for k, v in models.items():
         assert v.shape == (len(tr), 18) and np.isfinite(v).all(), (k, v.shape)
 
+    # Check pairwise correlation / agreement
+    print("=== Pairwise Argmax Agreement Matrix (5 x 173k PPU Plain) ===")
+    ckeys = ["Llama31_Plain", "8B_Plain", "4B_Plain", "DeB173k", "RoB173k"]
+    hdr = f"{'':14s}" + "".join(f"{k:>14s}" for k in ckeys)
+    print(hdr)
+    for k1 in ckeys:
+        row = f"{k1:14s}" + "".join(f"{(models[k1].argmax(1)==models[k2].argmax(1)).mean():14.3f}" for k2 in ckeys)
+        print(row)
+
     experiments = [
-        ("Prev_V9c_36k_A+B1+B2",        ["TeamA_Q3_8B", "TeamB_DeB36k", "TeamB_RoB36k"], None),
-        ("Single_8B_Plain",             ["8B_Plain"], None),
-        ("Single_4B_Plain",             ["4B_Plain"], None),
-        ("Single_DeB173k",              ["DeB173k"], None),
-        ("Single_RoB173k",              ["RoB173k"], None),
-        ("Plain_8B+4B",                 ["8B_Plain", "4B_Plain"], None),
-        ("Plain_8B+DeB173k",            ["8B_Plain", "DeB173k"], None),
-        ("Plain_4B+DeB173k",            ["4B_Plain", "DeB173k"], None),
-        ("Plain_4B+DeB+RoB (Fast!)",    ["4B_Plain", "DeB173k", "RoB173k"], None),
-        ("Plain_8B+4B+DeB173k",         ["8B_Plain", "4B_Plain", "DeB173k"], None),
-        ("Plain_ALL4_PPU (Free)",       ["8B_Plain", "4B_Plain", "DeB173k", "RoB173k"], None),
-        ("Plain_ALL4_PPU (8B>=0.35)",   ["8B_Plain", "4B_Plain", "DeB173k", "RoB173k"], [0.35, 0.0, 0.0, 0.0]),
-        ("Plain_ALL4+TeamA36k",         ["8B_Plain", "4B_Plain", "DeB173k", "RoB173k", "TeamA_Q3_8B"], None),
-        ("Cent_8B_Blend",               ["8B_Blend"], None),
-        ("Cent_4B_Blend",               ["4B_Blend"], None),
-        ("Cent_4B+DeB+RoB (Fast!)",     ["4B_Blend", "DeB173k", "RoB173k"], None),
-        ("Cent_8B+4B+DeB173k",          ["8B_Blend", "4B_Blend", "DeB173k"], None),
-        ("Cent_ALL4_PPU (Free)",        ["8B_Blend", "4B_Blend", "DeB173k", "RoB173k"], None),
-        ("Cent_ALL4_PPU (8B>=0.35)",    ["8B_Blend", "4B_Blend", "DeB173k", "RoB173k"], [0.35, 0.0, 0.0, 0.0]),
-        ("Cent_ALL4+TeamA36k",          ["8B_Blend", "4B_Blend", "DeB173k", "RoB173k", "TeamA_Q3_8B"], None),
+        ("Prev_V9c_36k_A+B1+B2",           ["TeamA_Q3_8B", "TeamB_DeB36k", "TeamB_RoB36k"], None),
+        ("Single_Llama31_Plain",           ["Llama31_Plain"], None),
+        ("Single_8B_Plain",                ["8B_Plain"], None),
+        ("Single_4B_Plain",                ["4B_Plain"], None),
+        ("Single_DeB173k",                 ["DeB173k"], None),
+        ("Single_RoB173k",                 ["RoB173k"], None),
+        ("Plain_V10ab_8B+4B+DeB",          ["8B_Plain", "4B_Plain", "DeB173k"], None),
+        ("Plain_Llama+8B",                 ["Llama31_Plain", "8B_Plain"], None),
+        ("Plain_Llama+8B+DeB (0Leak)",     ["Llama31_Plain", "8B_Plain", "DeB173k"], None),
+        ("Plain_Llama+4B+DeB (Fast3F)",    ["Llama31_Plain", "4B_Plain", "DeB173k"], None),
+        ("Plain_3Fam_4Mod (Free)",         ["Llama31_Plain", "8B_Plain", "4B_Plain", "DeB173k"], None),
+        ("Plain_3Fam_4Mod (Guard)",        ["Llama31_Plain", "8B_Plain", "4B_Plain", "DeB173k"], [0.25, 0.20, 0.0, 0.0]),
+        ("Plain_ALL5_PPU",                 ["Llama31_Plain", "8B_Plain", "4B_Plain", "DeB173k", "RoB173k"], None),
+        ("Cent_Llama31_Blend",             ["Llama31_Blend"], None),
+        ("Cent_8B_Blend",                  ["8B_Blend"], None),
+        ("Cent_4B_Blend",                  ["4B_Blend"], None),
+        ("Cent_V10ab_8B+4B+DeB",           ["8B_Blend", "4B_Blend", "DeB173k"], None),
+        ("Cent_Llama+8B",                  ["Llama31_Blend", "8B_Blend"], None),
+        ("Cent_Llama+8B+DeB (0Leak)",      ["Llama31_Blend", "8B_Blend", "DeB173k"], None),
+        ("Cent_Llama+4B+DeB (Fast3F)",     ["Llama31_Blend", "4B_Blend", "DeB173k"], None),
+        ("Cent_3Fam_4Mod (Free)",          ["Llama31_Blend", "8B_Blend", "4B_Blend", "DeB173k"], None),
+        ("Cent_3Fam_4Mod (Guard)",         ["Llama31_Blend", "8B_Blend", "4B_Blend", "DeB173k"], [0.30, 0.20, 0.0, 0.0]),
+        ("Cent_ALL5_PPU",                  ["Llama31_Blend", "8B_Blend", "4B_Blend", "DeB173k", "RoB173k"], None),
     ]
 
     rows = []
+    best_plain_lp = None
+    best_cent_lp = None
+    print("\n=== STRICT NESTED 5-FOLD STRATIFIEDGROUPKFOLD(prompt_id) ABLATION ===")
     for name, keys, mw in experiments:
-        res, _ = eval_nested(name, keys, models, y, groups, texts, min_weights=mw)
+        res, lp = eval_nested(name, keys, models, y, groups, texts, min_weights=mw)
         rows.append(res)
+        if name == "Plain_3Fam_4Mod (Free)":
+            best_plain_lp = lp
+        if name == "Cent_3Fam_4Mod (Free)":
+            best_cent_lp = lp
+        print(
+            f"{name:30s} | BA={res['oof_ba']:.5f} (+Typo {res['oof_ba_typo']:.5f}) | LL={res['oof_ll']:.5f} | "
+            f"fable5={res['fable5']:.3f} claude5={res['claude5']:.3f} gpt5={res['gpt5']:.3f} gem4={res['gemini4']:.3f} | "
+            f"w={res['weights']} s={res['scales']}"
+        )
 
     df_out = pd.DataFrame(rows)
     RESULTS_CSV.parent.mkdir(parents=True, exist_ok=True)
     df_out.to_csv(RESULTS_CSV, index=False)
-    print(f"Saved full ablation table -> {RESULTS_CSV}")
+    print(f"\nSaved full ablation table -> {RESULTS_CSV}")
+
+    # Per-class recall breakdown for Cent_3Fam_4Mod vs Plain_3Fam_4Mod
+    print("\n=== Per-Class Recall: Plain_3Fam_4Mod vs Cent_3Fam_4Mod ===")
+    p_plain = best_plain_lp.argmax(1)
+    p_cent = best_cent_lp.argmax(1)
+    for i, c in enumerate(LABELS):
+        r_p = float((p_plain[y == i] == i).mean())
+        r_c = float((p_cent[y == i] == i).mean())
+        print(f"  {c:24s}: Plain={r_p:.4f} | Cent={r_c:.4f} ({r_c - r_p:+.4f})")
 
 
 if __name__ == "__main__":
