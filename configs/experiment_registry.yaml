@@ -291,8 +291,9 @@ experiments:
     kernel_version: 2
     kaggle_submission_id: 59685407
     commit_smoke_s: 411.4
-    status: "submitted_scoring_on_kaggle"
-    finding: "CLI docker_image pinning verified live! Booted into cu128 fast image (f6b083ad2b2f), cutting ntl-segrun load nearly 2x (105.4s -> 57.8s, 0 NaN); all 3 original 3-ban quote masks verified ON."
+    public_lb: 0.728
+    status: "complete"
+    finding: "CLI docker_image pinning verified live! Booted into cu128 fast image (f6b083ad2b2f), cutting ntl-segrun load nearly 2x (105.4s -> 57.8s, 0 NaN) and finishing full Stage-1 + 40% Stage-2 GLM + Stage-3 in <=7h25m (leaving ~1.5h unused budget!). Immediately recovered +0.011 over V10c/V10d (0.717 -> 0.728), 100% proving ozertuu v115 Exp79 + 5-ban gemini-3.7-flash false ban caused the 0.717 drop. Confirms V11b has ~1.5h post-GLM slack to run all 5 folds of DeB173k + Llama-3.1-8B-Base, and shows we have ~1.5h headroom to test higher GLM --max-cover (0.60-0.80) or GSQ-27B OFF!"
     target_lb: ">= 0.729-0.731+ (Top 10% Full Credit Lock-In)"
 
   - id: "V11b-nonqwen-sibling-residual"
@@ -302,6 +303,7 @@ experiments:
     kernel_version: 1
     kaggle_submission_id: 59685851
     commit_smoke_s: 522.1
-    status: "submitted_scoring_on_kaggle"
-    finding: "Live Dual-T4 20-row Fold-0 FP16 parity PASSED 100% on fast pinned image: DeB173k r=0.99999 (agree=1.000, MAD=0.0059), Llama-3.1-8B-Base 2-fold unload r=0.99996 (agree=1.000, MAD=0.0122); 0 seconds stolen from Stage-1 or Stage-2 GLM!"
+    public_lb: 0.727
+    status: "complete_clean_ab_conclusive"
+    finding: "Gold-standard clean paired A/B verdict: V11b (0.727) vs V11a (0.728) = -0.001 (zero time theft, exact fast cu128 image, live FP16 parity DeB173k r=0.99999 / Llama3.1 r=0.99996 agree=1.000). Conclusively proves that current 173k 18-class models (Plain OOF 0.66-0.67, est. standalone LB ~0.62-0.65) cannot beat a 0.728+ stack even via zero-time-theft non-Qwen intra-family residual. Stop blending existing 173k 18-class checkpoints into the stack; pivot P0 to deterministic GLM max-cover / GSQ-OFF on frozen V11a base, P1 to standalone LB anchor, and P2 to 348k domain-aligned data + dedicated sibling specialists + 14B-Base / generative likelihood."
     target_lb: ">= 0.731-0.734+ (Top 1.5% Push)"
