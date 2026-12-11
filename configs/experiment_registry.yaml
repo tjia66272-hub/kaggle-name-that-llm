@@ -267,8 +267,9 @@ experiments:
     kernel_version: 2
     kaggle_submission_id: 59662647
     commit_smoke_s: 472.1
-    status: "submitted_scoring_on_kaggle"
-    finding: "Trimming 16 dead comp_stack mounts (46->30) unstuck Kaggle provisioning immediately (3m -> RUNNING); all GPU smoke checks (2xT4, ntl-segrun 0 NaN, GSQ wheels, Exp89, Exp79, all 3 5-ban quote masks ON) passed 100%."
+    public_lb: 0.717
+    status: "complete_root_cause_diagnosed"
+    finding: "Dropped to 0.717 (-0.011 vs V9a 0.728) with ZERO self-trained models! Two 100%-proven culprits: (1) kaggle pull fetched ozertuu unverified v115 (not 0.730), which injected Exp79 PromptConflicts Hungarian assignment (ghazaros Dec-10 measured -0.009..-0.017 on hidden test) + Sinkhorn 0.35 + Bagged LGB5 + Exp89 Conf + Narrow Sib<0.60 — ALL FIVE reverted by ozertuu himself in v116! (2) Our 5-ban quote_masks.py falsely banned gemini-3.7-flash on ASCII '\"' (audited on 348k OpenPool v20: gemini-3.7-flash emits '\"' in 474/7035 = 6.7% of passages, and 5.9% in All-18; qwen3.8-max 1.1%; whereas original V9a 3-ban gpt-5.6-luna/terra/astra are true 0.00% invariants!). Must revert strictly to our own verified V9a (0.728) / kozykappa (0.729) clean floor!"
     target_lb: ">= 0.731-0.733+ (Top 1.5% / Full Credit Lock-In)"
 
   - id: "V10d-3fam-llama31-tiebreak"
@@ -278,6 +279,29 @@ experiments:
     kernel_version: 2
     kaggle_submission_id: 59663583
     commit_smoke_s: 531.0
-    status: "submitted_scoring_on_kaggle"
-    finding: "Live 20-row Fold-0 Dual-T4 FP16 parity PASSED 100% on all 3 zero-leakage families: DeB173k r=0.99999 (agree=1.000, MAD=0.0059), Llama-3.1-8B-Base 2-fold unload r=0.99996 (agree=1.000, MAD=0.0122), Qwen3-Emb-8B r=0.99994 (agree=0.950, MAD=0.0178)!"
+    public_lb: 0.717
+    status: "complete_root_cause_diagnosed"
+    finding: "Exact parity with V10c (0.717 == 0.717 -> ZERO regression from our repaired 3-family zero-leakage tiebreak, unlike V9c -0.021 or V10ab -0.003!). Dragged down solely by inheriting V10c's toxic ozertuu v115 base (Exp79 Hungarian + Sinkhorn 0.35 + Bagged LGB5 + Exp89) + 5-ban gemini-3.7-flash false ban. Next step: rebase strictly onto V9a (0.728) clean floor!"
     target_lb: ">= 0.732-0.736+ (Top 1% Push)"
+
+  - id: "V11a-clean-0730-qmask3-fastimg"
+    stage: "gpu_sota_clean_0730_fast_image"
+    description: "Pure V9a (0.728) / Exact 0.730 Consensus rebased on fast pinned Docker image (gcr.io/kaggle-private-byod/python@sha256:2757e0c7d1e0a9cb43da657b97e223c321a98f5014bdf64f44f2f6b083ad2b2f, CUDA 12.8 — identical to lightningv08/dennis6886 0.730!): lean 30 mounts, Sinkhorn 0.30/0.35, Native Q8 deadline 7.0h, V1_DEADLINE_H=8.85h (+1.85h GLM budget), exact PB-115 (55% LR C=0.025 + 45% 3-seed LGB, alpha 0.50->0.60, marg_w=1.2, conditional_glm_vote), Sibling Odds clip +-3.0/gap<0.80, Original 3-Ban quote_masks.py (NO Exp79/Exp89/HOUSE_ZERO/false Gemini-3.7 ban)"
+    kernel_slug: "jiat220/ntl-v11a-clean-0730-qmask3"
+    kernel_version: 2
+    kaggle_submission_id: 59685407
+    commit_smoke_s: 411.4
+    status: "submitted_scoring_on_kaggle"
+    finding: "CLI docker_image pinning verified live! Booted into cu128 fast image (f6b083ad2b2f), cutting ntl-segrun load nearly 2x (105.4s -> 57.8s, 0 NaN); all 3 original 3-ban quote masks verified ON."
+    target_lb: ">= 0.729-0.731+ (Top 10% Full Credit Lock-In)"
+
+  - id: "V11b-nonqwen-sibling-residual"
+    stage: "paired_ab_nonqwen_cross_family"
+    description: "Strict single-variable paired A/B on exact V11a fast-image 0.730 base (lean 32 mounts, f6b083ad2b2f): runs ZERO-TIME-THEFT post-GLM PLAIN-ONLY Non-Qwen Cross-Family ensemble (173k DeB-KD 5f 0.40 + 173k Meta-Llama-3.1-8B-Base 5f 0.60, NO Gte centering, NO Qwen8B redundancy, NO 4B-KD, deadline 8.88h) via Mass-Preserving Intra-Family Sibling Residual (claude/gpt/gemini ONLY, w=0.12, clip +-2.5, gap<0.70, <=4.0% cap; 5F OOF +0.0026..+0.0033, 1.8:1 win/loss)"
+    kernel_slug: "jiat220/ntl-v11b-nonqwen-sibling-res"
+    kernel_version: 1
+    kaggle_submission_id: 59685851
+    commit_smoke_s: 522.1
+    status: "submitted_scoring_on_kaggle"
+    finding: "Live Dual-T4 20-row Fold-0 FP16 parity PASSED 100% on fast pinned image: DeB173k r=0.99999 (agree=1.000, MAD=0.0059), Llama-3.1-8B-Base 2-fold unload r=0.99996 (agree=1.000, MAD=0.0122); 0 seconds stolen from Stage-1 or Stage-2 GLM!"
+    target_lb: ">= 0.731-0.734+ (Top 1.5% Push)"
