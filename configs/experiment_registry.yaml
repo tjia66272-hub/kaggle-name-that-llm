@@ -335,7 +335,9 @@ experiments:
     description: "Standalone 3-Family 4-Model 173k Plain-Only PPU Anchor (0.30 Llama-3.1-8B-Base 5f + 0.25 Qwen3-Emb-8B 5f + 0.25 Qwen3-Emb-4B-KD 5f + 0.20 DeBERTa-v3-Large-KD 5f; Plain 5F OOF = 0.67278 / LL = 0.90384; ZERO public stack, ZERO Sinkhorn, ZERO Gte centering, ZERO masks; 6 lean mounts, ~50m runtime)."
     kernel_slug: "jiat220/ntl-p1-ppu173k-plain-anchor"
     kernel_version: 1
+    kaggle_submission_id: 59708524
+    commit_smoke_s: 189.8
     cv_plain_bal_acc: 0.67278
     cv_plain_log_loss: 0.90384
-    status: "pushed_queued_for_smoke"
-    finding: "Pushed on pinned cu128 image (f6b083ad2b2f) with 20-row Fold-0 FP16 parity check on all 4 models; queued behind evening GPU traffic."
+    status: "submitted_scoring_on_kaggle"
+    finding: "Live 20-row Fold-0 Dual-T4 FP16 parity PASSED 100% on ALL 4 models in 2.9m on pinned cu128 image (f6b083ad2b2f): DeB173k r=0.99999 (agree=1.000), Qwen4B-KD r=0.99999 (agree=1.000), Llama-3.1-8B-Base r=0.99996 (agree=1.000), Qwen3-Emb-8B r=0.99994 (agree=0.950). Submitted as 59708524 (~50m scoring)."
