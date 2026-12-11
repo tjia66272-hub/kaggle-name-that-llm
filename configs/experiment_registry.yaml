@@ -307,3 +307,35 @@ experiments:
     status: "complete_clean_ab_conclusive"
     finding: "Gold-standard clean paired A/B verdict: V11b (0.727) vs V11a (0.728) = -0.001 (zero time theft, exact fast cu128 image, live FP16 parity DeB173k r=0.99999 / Llama3.1 r=0.99996 agree=1.000). Conclusively proves that current 173k 18-class models (Plain OOF 0.66-0.67, est. standalone LB ~0.62-0.65) cannot beat a 0.728+ stack even via zero-time-theft non-Qwen intra-family residual. Stop blending existing 173k 18-class checkpoints into the stack; pivot P0 to deterministic GLM max-cover / GSQ-OFF on frozen V11a base, P1 to standalone LB anchor, and P2 to 348k domain-aligned data + dedicated sibling specialists + 14B-Base / generative likelihood."
     target_lb: ">= 0.731-0.734+ (Top 1.5% Push)"
+
+  - id: "V12a-glm-cover75"
+    stage: "p0_single_var_glm_cover"
+    description: "Strict 1-line single-variable experiment on frozen V11a (0.728, fast pinned cu128 image f6b083ad2b2f, 30 lean mounts): identical to V11a except Stage-2 GLM --max-cover raised 0.40 -> 0.75 to consume the ~1.5h idle Dual-T4 slack observed on V11a (<=7h25m), keeping GSQ-27B ON."
+    kernel_slug: "jiat220/ntl-v12a-glm-cover75"
+    kernel_version: 1
+    kaggle_submission_id: 59706292
+    commit_smoke_s: 325.2
+    status: "submitted_scoring_on_kaggle"
+    finding: "Line-level diff verified: literally 1 line changed vs V11a. Smoke PASSED on cu128 fast image (ntl-segrun load 26.8s, compute 3.4s, 0 NaN, 3-ban quote_masks ON)."
+    target_lb: ">= 0.729-0.732+"
+
+  - id: "V12b-gsq-off-cover100"
+    stage: "p0_single_var_gsq_off_full_glm"
+    description: "Strict single-variable experiment (Claude P0 recommendation) on frozen V11a (0.728, fast pinned cu128 image f6b083ad2b2f, 30 lean mounts): identical to V11a except GSQ-27B disabled (--gsq_share 0.0, freeing ~1.5h) and Stage-2 GLM --max-cover raised 0.40 -> 1.00 (~3-4h budget for deterministic 100% full-test GLM scoring)."
+    kernel_slug: "jiat220/ntl-v12b-gsq-off-cover100"
+    kernel_version: 1
+    kaggle_submission_id: 59706638
+    commit_smoke_s: 428.9
+    status: "submitted_scoring_on_kaggle"
+    finding: "Line-level diff verified: literally 2 lines changed vs V11a (--gsq_share 0.0 & --max-cover 1.00). Smoke PASSED on cu128 fast image (ntl-segrun load 35.1s, compute 4.4s, 0 NaN, 3-ban quote_masks ON)."
+    target_lb: ">= 0.730-0.733+"
+
+  - id: "P1-ppu173k-plain-anchor"
+    stage: "p1_standalone_real_lb_anchor"
+    description: "Standalone 3-Family 4-Model 173k Plain-Only PPU Anchor (0.30 Llama-3.1-8B-Base 5f + 0.25 Qwen3-Emb-8B 5f + 0.25 Qwen3-Emb-4B-KD 5f + 0.20 DeBERTa-v3-Large-KD 5f; Plain 5F OOF = 0.67278 / LL = 0.90384; ZERO public stack, ZERO Sinkhorn, ZERO Gte centering, ZERO masks; 6 lean mounts, ~50m runtime)."
+    kernel_slug: "jiat220/ntl-p1-ppu173k-plain-anchor"
+    kernel_version: 1
+    cv_plain_bal_acc: 0.67278
+    cv_plain_log_loss: 0.90384
+    status: "pushed_queued_for_smoke"
+    finding: "Pushed on pinned cu128 image (f6b083ad2b2f) with 20-row Fold-0 FP16 parity check on all 4 models; queued behind evening GPU traffic."
