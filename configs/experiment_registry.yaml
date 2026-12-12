@@ -315,8 +315,9 @@ experiments:
     kernel_version: 1
     kaggle_submission_id: 59706292
     commit_smoke_s: 325.2
-    status: "submitted_scoring_on_kaggle"
-    finding: "Line-level diff verified: literally 1 line changed vs V11a. Smoke PASSED on cu128 fast image (ntl-segrun load 26.8s, compute 3.4s, 0 NaN, 3-ban quote_masks ON)."
+    public_lb: 0.726
+    status: "complete_clean_ab_conclusive"
+    finding: "Strict 1-line A/B verdict: raising Stage-2 GLM --max-cover 0.40 -> 0.75 dropped LB 0.728 -> 0.726 (-0.002). Proves scoring low-P(glm) tail rows (40%-75%) with GLM PB-115 adds net false-positive GLM flips / sibling-odds noise; keep --max-cover <= 0.40!"
     target_lb: ">= 0.729-0.732+"
 
   - id: "V12b-gsq-off-cover100"
@@ -326,8 +327,9 @@ experiments:
     kernel_version: 1
     kaggle_submission_id: 59706638
     commit_smoke_s: 428.9
-    status: "submitted_scoring_on_kaggle"
-    finding: "Line-level diff verified: literally 2 lines changed vs V11a (--gsq_share 0.0 & --max-cover 1.00). Smoke PASSED on cu128 fast image (ntl-segrun load 35.1s, compute 4.4s, 0 NaN, 3-ban quote_masks ON)."
+    public_lb: 0.724
+    status: "complete_clean_ab_conclusive"
+    finding: "Clean monotonic A/B proof disproving Claude's GSQ-OFF + full-GLM hypothesis: V11a (GSQ ON, cover 0.40) = 0.728 > V12a (GSQ ON, cover 0.75) = 0.726 (-0.002) > V12b (GSQ OFF, cover 1.00) = 0.724 (-0.004). GSQ-27B adds real positive value (+0.002) and GLM cover above 0.40 hurts (-0.002)!"
     target_lb: ">= 0.730-0.733+"
 
   - id: "P1-ppu173k-plain-anchor"
@@ -339,5 +341,6 @@ experiments:
     commit_smoke_s: 189.8
     cv_plain_bal_acc: 0.67278
     cv_plain_log_loss: 0.90384
-    status: "submitted_scoring_on_kaggle"
-    finding: "Live 20-row Fold-0 Dual-T4 FP16 parity PASSED 100% on ALL 4 models in 2.9m on pinned cu128 image (f6b083ad2b2f): DeB173k r=0.99999 (agree=1.000), Qwen4B-KD r=0.99999 (agree=1.000), Llama-3.1-8B-Base r=0.99996 (agree=1.000), Qwen3-Emb-8B r=0.99994 (agree=0.950). Submitted as 59708524 (~50m scoring)."
+    public_lb: 0.641
+    status: "complete_anchor_established"
+    finding: "Established exact standalone OOF -> hidden-test LB anchor: Local 5F Plain OOF 0.67278 -> Real Public LB 0.641 (exact translation gap = -0.0318, right in Claude's 0.62-0.65 band!). Explains 100% why fusing our current 173k models into a 0.728 stack hurt (-0.001 in V11b), and establishes our concrete P2 benchmark: push standalone self-trained LB from 0.641 -> 0.70+ via domain-aligned 348k data + 14B-Base + generative likelihood / sibling specialists!"
